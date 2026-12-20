@@ -13,7 +13,8 @@
   button { font: 600 18px system-ui, sans-serif; padding: 14px 28px; border: 0; border-radius: 999px; background: #ffd23a; color: #1a1446; min-height: 48px; cursor: pointer; }
   button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
   a { color: #ffd23a; }
-  #hint { position: fixed; left: 0; right: 0; bottom: 24px; text-align: center; z-index: 5; pointer-events: none; text-shadow: 0 1px 4px #000; display: none; }
+  #hint { position: fixed; left: 12px; right: 12px; bottom: 20px; text-align: center; z-index: 5; pointer-events: none; display: none; background: #000b; border-radius: 12px; padding: 10px 14px; font-size: 15px; }
+  #hint small { display: block; opacity: .7; font-size: 13px; margin-top: 4px; }
   #err { color: #ffb4a8; margin-top: 16px; }
 </style>
 <script type="importmap">
@@ -80,11 +81,23 @@ document.getElementById('go').addEventListener('click', async () => {
     anchor.group.add(plane);
 
     let t0 = null;
-    anchor.onTargetFound = () => { t0 = performance.now(); };   // restart the show each time it is found
-    anchor.onTargetLost = () => { t0 = null; };
+    const hint = document.getElementById('hint');
+    let scanStart = 0, foundCount = 0;
+    const status = () => {
+      const v = mindar.video, secs = Math.round((performance.now() - scanStart) / 1000);
+      const cam = v ? `${v.videoWidth}x${v.videoHeight}` : '?';
+      const tip = secs < 6 ? 'Point the camera at the artwork'
+        : 'Not found yet. Fit the whole artwork on screen, about 30 cm away, avoid glare and hold still for 2 seconds';
+      hint.innerHTML = `${tip}<small>camera ${cam} \u00b7 scanning ${secs}s \u00b7 found ${foundCount}x \u00b7 v2</small>`;
+    };
+    let timer = null;
+    anchor.onTargetFound = () => { t0 = performance.now(); foundCount++; hint.style.display = 'none'; };   // restart the show each time it is found
+    anchor.onTargetLost = () => { t0 = null; scanStart = performance.now(); hint.style.display = 'block'; status(); };
 
     startEl.style.display = 'none';
     await mindar.start();
+    scanStart = performance.now(); hint.style.display = 'block';
+    timer = setInterval(() => { if (t0 === null) status(); }, 1000);
     renderer.setAnimationLoop(() => {
       if (t0 !== null) {
         overlay.draw((performance.now() - t0) / 1000);

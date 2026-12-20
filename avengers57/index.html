@@ -77,7 +77,7 @@ document.getElementById('go').addEventListener('click', async () => {
       const cam = v ? `${v.videoWidth}x${v.videoHeight}` : '?';
       const tip = secs < 6 ? 'Point the camera at the artwork'
         : 'Not found yet. Fit the whole artwork on screen, about 30 cm away, avoid glare and hold still for 2 seconds';
-      hint.innerHTML = `${tip}<small>camera ${cam} \u00b7 scanning ${secs}s \u00b7 found ${foundCount}x \u00b7 v2</small>`;
+      hint.innerHTML = `${tip}<small>camera ${cam} \u00b7 scanning ${secs}s \u00b7 found ${foundCount}x \u00b7 v3</small>`;
     };
     let timer = null;
     anchor.onTargetFound = () => { t0 = performance.now(); foundCount++; hint.style.display = 'none'; };   // restart the show each time it is found

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avengers 57 AR preview</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #6b665f; color: #fff; font: 15px/1.5 system-ui, sans-serif; overflow: hidden; }
+  #v { position: fixed; inset: 0; }
+  p { position: fixed; left: 0; right: 0; bottom: 12px; margin: 0; padding: 0 12px; text-align: center; text-shadow: 0 1px 4px #000; }
+  a { color: #ffd23a; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "../lib/three/three.module.js", "three/addons/": "../lib/three/addons/" } }
+</script>
+</head>
+<body>
+<div id="v"></div>
+<p>Camera-free preview: the print on a table, seen from a phone moving around it. <a href="index.html">Open the AR version</a></p>
+<script type="module">
+import * as THREE from 'three';
+import { createScene } from './layers.js';
+const art = new Image(); art.src = 'composite.jpg'; await art.decode();
+const el = document.getElementById('v');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+el.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 50);
+// the "real" printed artwork (white border + art) lying under the AR layers
+const printTx = new THREE.Texture(art); printTx.needsUpdate = true; printTx.colorSpace = THREE.SRGBColorSpace;
+const layered = await createScene(THREE);
+const paper = new THREE.Mesh(new THREE.PlaneGeometry(1.1, layered.aspect + 0.1), new THREE.MeshBasicMaterial({ color: 0xf4f1ea, depthWrite: false }));
+paper.renderOrder = -3; scene.add(paper);
+const printArt = new THREE.Mesh(new THREE.PlaneGeometry(1, layered.aspect), new THREE.MeshBasicMaterial({ map: printTx, depthWrite: false }));
+printArt.renderOrder = -2; scene.add(printArt);
+scene.add(layered.root);
+function size() { const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', size); size();
+const params = new URLSearchParams(location.search);
+const fixedT = params.has('t') ? parseFloat(params.get('t')) : null;
+const t0 = performance.now();
+renderer.setAnimationLoop(() => {
+  const t = fixedT ?? (performance.now() - t0) / 1000;
+  const a = fixedT !== null ? parseFloat(params.get('a') || '0.5') : Math.sin(t * 0.5) * 0.6;
+  const dist = 2.6;
+  camera.position.set(Math.sin(a) * dist * 0.8, -0.35 + Math.cos(t * 0.37) * 0.25, Math.cos(a) * dist);
+  camera.lookAt(0, 0, 0);
+  layered.update(t);
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>

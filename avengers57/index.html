@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avengers 57 AR</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0b12; color: #fff; font: 16px/1.5 system-ui, sans-serif; overflow: hidden; }
+  #ar { position: fixed; inset: 0; }
+  #start { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; background: radial-gradient(circle at 50% 40%, #c8282a 0%, #5a0f14 60%, #0b0b12 100%); z-index: 10; }
+  #start h1 { font-size: 34px; line-height: 1.05; margin: 0 0 8px; }
+  #start p { max-width: 30ch; margin: 0 auto 24px; opacity: .85; }
+  button { font: 600 18px system-ui, sans-serif; padding: 14px 28px; border: 0; border-radius: 999px; background: #ffd23a; color: #1a1446; min-height: 48px; cursor: pointer; }
+  button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  a { color: #ffd23a; }
+  #hint { position: fixed; left: 12px; right: 12px; bottom: 20px; text-align: center; z-index: 5; pointer-events: none; display: none; background: #000b; border-radius: 12px; padding: 10px 14px; font-size: 15px; }
+  #hint small { display: block; opacity: .7; font-size: 13px; margin-top: 4px; }
+  #err { color: #ffb4a8; margin-top: 16px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "../lib/three/three.module.js",
+  "three/addons/": "../lib/three/addons/"
+} }
+</script>
+</head>
+<body>
+<div id="start">
+  <div>
+    <h1>The Avengers #57</h1>
+    <p>Tap start, allow the camera, then point your phone at the artwork.</p>
+    <button id="go" type="button">Start AR</button>
+    <p style="margin-top:20px;font-size:14px"><a href="preview.html">Preview the animation without a camera</a></p>
+    <div id="err" role="alert"></div>
+    <div id="qr" hidden style="margin-top:24px"><p style="margin-bottom:8px;font-size:14px">On a computer? Scan this with your phone:</p><div id="qrimg" style="display:inline-block;background:#fff;padding:12px;border-radius:12px"></div></div>
+  </div>
+</div>
+<div id="ar"></div>
+<div id="hint">Point at the artwork</div>
+
+<script src="../lib/qrcode.js"></script>
+<script>
+  // On a computer, show a QR code for this page so a phone can open it.
+  if (matchMedia('(pointer: fine)').matches && /^https:/.test(location.href)) {
+    const q = qrcode(0, 'M'); q.addData(location.href.split('#')[0]); q.make();
+    document.getElementById('qrimg').innerHTML = q.createSvgTag({ cellSize: 5, margin: 0 });
+    document.getElementById('qr').hidden = false;
+  }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { MindARThree } from '../lib/mindar/mindar-image-three.prod.js';
+import { createScene } from './layers.js';
+
+
+document.getElementById('go').addEventListener('click', async () => {
+  const startEl = document.getElementById('start');
+  const errEl = document.getElementById('err');
+  errEl.textContent = '';
+  try {
+    const mindar = new MindARThree({
+      container: document.getElementById('ar'),
+      imageTargetSrc: './targets.mind',
+      filterMinCF: 0.0001, filterBeta: 0.001,   // smoother, less jitter
+      uiScanning: 'yes', uiLoading: 'yes',
+    });
+    const { renderer, scene, camera } = mindar;
+    const layered = await createScene(THREE);
+    const anchor = mindar.addAnchor(0);
+    anchor.group.add(layered.root);
+
+    let t0 = null; const tStart = performance.now();
+    const hint = document.getElementById('hint');
+    let scanStart = 0, foundCount = 0;
+    const status = () => {
+      const v = mindar.video, secs = Math.round((performance.now() - scanStart) / 1000);
+      const cam = v ? `${v.videoWidth}x${v.videoHeight}` : '?';
+      const tip = secs < 6 ? 'Point the camera at the artwork'
+        : 'Not found yet. Fit the whole artwork on screen, about 30 cm away, avoid glare and hold still for 2 seconds';
+      hint.innerHTML = `${tip}<small>camera ${cam} \u00b7 scanning ${secs}s \u00b7 found ${foundCount}x \u00b7 v1</small>`;
+    };
+    let timer = null;
+    anchor.onTargetFound = () => { t0 = performance.now(); foundCount++; hint.style.display = 'none'; };   // restart the show each time it is found
+    anchor.onTargetLost = () => { t0 = null; scanStart = performance.now(); hint.style.display = 'block'; status(); };
+
+    startEl.style.display = 'none';
+    await mindar.start();
+    scanStart = performance.now(); hint.style.display = 'block';
+    timer = setInterval(() => { if (t0 === null) status(); }, 1000);
+    renderer.setAnimationLoop(() => {
+      layered.update((performance.now() - tStart) / 1000);
+      renderer.render(scene, camera);
+    });
+  } catch (e) {
+    startEl.style.display = '';
+    errEl.textContent = 'Could not start the camera: ' + (e && e.message ? e.message : e) +
+      '. Make sure you opened this page over https and allowed camera access.';
+  }
+});
+</script>
+</body>
+</html>

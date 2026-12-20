@@ -43,7 +43,7 @@ const t0 = performance.now();
 renderer.setAnimationLoop(() => {
   const t = fixedT ?? (performance.now() - t0) / 1000;
   const a = fixedT !== null ? parseFloat(params.get('a') || '0.5') : Math.sin(t * 0.5) * 0.6;
-  const dist = 2.6;
+  const dist = 2.0;
   camera.position.set(Math.sin(a) * dist * 0.8, -0.35 + Math.cos(t * 0.37) * 0.25, Math.cos(a) * dist);
   camera.lookAt(0, 0, 0);
   layered.update(t);

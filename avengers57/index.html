@@ -61,7 +61,7 @@ document.getElementById('go').addEventListener('click', async () => {
     const mindar = new MindARThree({
       container: document.getElementById('ar'),
       imageTargetSrc: './targets.mind',
-      filterMinCF: 0.0001, filterBeta: 0.001,   // smoother, less jitter
+      filterMinCF: 0.001, filterBeta: 10,   // follow the phone closely so the print does not appear to swim
       uiScanning: 'yes', uiLoading: 'yes',
     });
     const { renderer, scene, camera } = mindar;
@@ -77,7 +77,7 @@ document.getElementById('go').addEventListener('click', async () => {
       const cam = v ? `${v.videoWidth}x${v.videoHeight}` : '?';
       const tip = secs < 6 ? 'Point the camera at the artwork'
         : 'Not found yet. Fit the whole artwork on screen, about 30 cm away, avoid glare and hold still for 2 seconds';
-      hint.innerHTML = `${tip}<small>camera ${cam} \u00b7 scanning ${secs}s \u00b7 found ${foundCount}x \u00b7 v1</small>`;
+      hint.innerHTML = `${tip}<small>camera ${cam} \u00b7 scanning ${secs}s \u00b7 found ${foundCount}x \u00b7 v2</small>`;
     };
     let timer = null;
     anchor.onTargetFound = () => { t0 = performance.now(); foundCount++; hint.style.display = 'none'; };   // restart the show each time it is found

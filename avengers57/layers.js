@@ -4,14 +4,16 @@
 
 const ASPECT = 2800 / 1821;
 
-// Depth of each layer, in artwork widths (0.05 = 1 cm on a 20 cm wide print).
-// The background sits a little BEHIND the paper (seen through the print like a window),
-// the rest stand in front of it, nearest last.
+// Depth of each layer, in artwork widths (0.1 = 2 cm on a 20 cm wide print).
+// The background sits well BEHIND the paper, seen through the print like a window into a box;
+// the other layers float clearly in front, nearest last. Each layer is shrunk or grown so that,
+// seen straight on from a normal phone distance (VIEW_DIST), everything still lines up with the print.
+export const VIEW_DIST = 2.0;   // phone about 2 artwork-widths away (40 cm from a 20 cm print)
 export const LAYERS = [
-  { name: 'background', z: -0.10, smoke: 'background_smoke', scale: 1.07 },
-  { name: 'vision',     z:  0.05 },
-  { name: 'people',     z:  0.10, smoke: 'people_smoke' },
-  { name: 'title',      z:  0.15 },
+  { name: 'background', z: -0.45, smoke: 'background_smoke', extra: 1.10 },
+  { name: 'vision',     z:  0.14, shadow: true },
+  { name: 'people',     z:  0.26, smoke: 'people_smoke', shadow: true },
+  { name: 'title',      z:  0.38, shadow: true },
 ];
 
 const vert = `
@@ -64,9 +66,41 @@ export async function createScene(THREE, base = './') {
   const occ = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshBasicMaterial({ colorWrite: false }));
   occ.renderOrder = -1; root.add(occ);
 
+  // Dark walls of the box behind the paper, joining the print's edges to the sunken background.
+  const bgZ = LAYERS[0].z;
+  const wallTx = (() => {
+    const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+    const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 256);
+    gr.addColorStop(0, '#050208'); gr.addColorStop(1, '#3a0d12');
+    g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const hx = 0.5, hy = ASPECT / 2, corners = [[-hx, hy], [hx, hy], [hx, -hy], [-hx, -hy]];
+  for (let i = 0; i < 4; i++) {
+    const [ax, ay] = corners[i], [bx, by] = corners[(i + 1) % 4];
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([ax, ay, 0, bx, by, 0, bx, by, bgZ, ax, ay, bgZ], 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2));
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    const w = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: wallTx, side: THREE.DoubleSide }));
+    w.renderOrder = 0; root.add(w);
+  }
+
+  let order = 1;
   for (let i = 0; i < LAYERS.length; i++) {
     const L = LAYERS[i];
     const map = await load(L.name + '.webp');
+    // size compensation so the layer lines up with the print when seen head-on
+    const s = ((VIEW_DIST - L.z) / VIEW_DIST) * (L.extra || 1);
+    if (L.shadow) {
+      // soft shadow of this layer, cast onto whatever is just behind it
+      const sh = await load(L.name + '_shadow.webp');
+      const shZ = L.z - 0.06;
+      const ss = ((VIEW_DIST - shZ) / VIEW_DIST);
+      const shMesh = new THREE.Mesh(new THREE.PlaneGeometry(ss, ASPECT * ss), new THREE.MeshBasicMaterial({ map: sh, transparent: true, depthWrite: false }));
+      shMesh.position.set(0.015, -0.02, shZ);
+      shMesh.renderOrder = order++; root.add(shMesh);
+    }
     let mat;
     if (L.smoke) {
       const smoke = await load(L.smoke + '.png', false);
@@ -78,10 +112,9 @@ export async function createScene(THREE, base = './') {
     } else {
       mat = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false });
     }
-    const s = L.scale || 1;
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(s, ASPECT * s), mat);
     mesh.position.z = L.z;
-    mesh.renderOrder = i;   // back to front
+    mesh.renderOrder = order++;   // back to front
     root.add(mesh);
   }
 

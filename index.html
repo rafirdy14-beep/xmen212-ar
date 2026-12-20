@@ -50,7 +50,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { MindARThree } from './lib/mindar/mindar-image-three.prod.js';
-import { createOverlay } from './overlay.js';
+import { createScene } from './scene3d.js';
 
 const art = new Image();
 art.src = 'art.jpg';
@@ -62,7 +62,6 @@ document.getElementById('go').addEventListener('click', async () => {
   errEl.textContent = '';
   try {
     await artReady;
-    const overlay = createOverlay(art);
     const mindar = new MindARThree({
       container: document.getElementById('ar'),
       imageTargetSrc: './targets.mind',
@@ -70,15 +69,9 @@ document.getElementById('go').addEventListener('click', async () => {
       uiScanning: 'yes', uiLoading: 'yes',
     });
     const { renderer, scene, camera } = mindar;
-
-    const texture = new THREE.CanvasTexture(overlay.canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    const plane = new THREE.Mesh(
-      new THREE.PlaneGeometry(1, overlay.aspect),
-      new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false })
-    );
+    const layered = await createScene(THREE, art);
     const anchor = mindar.addAnchor(0);
-    anchor.group.add(plane);
+    anchor.group.add(layered.root);
 
     let t0 = null;
     const hint = document.getElementById('hint');
@@ -88,7 +81,7 @@ document.getElementById('go').addEventListener('click', async () => {
       const cam = v ? `${v.videoWidth}x${v.videoHeight}` : '?';
       const tip = secs < 6 ? 'Point the camera at the artwork'
         : 'Not found yet. Fit the whole artwork on screen, about 30 cm away, avoid glare and hold still for 2 seconds';
-      hint.innerHTML = `${tip}<small>camera ${cam} \u00b7 scanning ${secs}s \u00b7 found ${foundCount}x \u00b7 v2</small>`;
+      hint.innerHTML = `${tip}<small>camera ${cam} \u00b7 scanning ${secs}s \u00b7 found ${foundCount}x \u00b7 v3</small>`;
     };
     let timer = null;
     anchor.onTargetFound = () => { t0 = performance.now(); foundCount++; hint.style.display = 'none'; };   // restart the show each time it is found
@@ -99,10 +92,7 @@ document.getElementById('go').addEventListener('click', async () => {
     scanStart = performance.now(); hint.style.display = 'block';
     timer = setInterval(() => { if (t0 === null) status(); }, 1000);
     renderer.setAnimationLoop(() => {
-      if (t0 !== null) {
-        overlay.draw((performance.now() - t0) / 1000);
-        texture.needsUpdate = true;
-      }
+      if (t0 !== null) layered.update((performance.now() - t0) / 1000);
       renderer.render(scene, camera);
     });
   } catch (e) {

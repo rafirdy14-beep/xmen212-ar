@@ -20,7 +20,8 @@ const SLASHES = [                        // three parallel slash marks
 const ease = t => t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t);
 const seg = (t, a, b) => ease((t - a) / (b - a));
 
-export function createOverlay(artImg) {
+export function createOverlay(artImg, opts = {}) {
+  const flood = opts.flood !== false;
   const canvas = document.createElement('canvas');
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
@@ -55,7 +56,7 @@ export function createOverlay(artImg) {
     // 1. Color flood (0-2.4s in, holds, drains 7.6-8.8s)
     const grow = seg(t, 0.2, 2.4), drain = seg(t, 7.6, 8.8);
     const reach = grow * H * 1.05;
-    if (reach > 1 && drain < 1) {
+    if (flood && reach > 1 && drain < 1) {
       m.clearRect(0, 0, W, H);
       m.globalCompositeOperation = 'source-over';
       m.drawImage(colored, 0, 0);
@@ -96,7 +97,7 @@ export function createOverlay(artImg) {
     });
     // screen flash as the slashes land
     const flash = seg(t, 2.6, 2.75) * (1 - seg(t, 2.75, 3.3));
-    if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${0.35 * flash})`; ctx.fillRect(0, 0, W, H); }
+    if (flood && flash > 0) { ctx.fillStyle = `rgba(255,255,255,${0.35 * flash})`; ctx.fillRect(0, 0, W, H); }
 
     // 3. Claw gleam: star glints running along the claw tips (4.2-7.4s, and a soft idle pulse)
     CLAWS.forEach(([x, y], i) => {

@@ -13,7 +13,9 @@
   a.ar img { display: block; height: 44vh; max-width: 100%; object-fit: contain; border-radius: 12px; }
   .btn { display: inline-block; margin: 16px 0 4px; font: 600 19px system-ui, sans-serif; padding: 14px 28px; border: 0; border-radius: 999px; background: #ffe66d; color: #0d2416; min-height: 48px; box-sizing: border-box; cursor: pointer; }
   p { margin: 8px 0; }
-  #other, #qr { display: none; }
+  a.btn { text-decoration: none; }
+  .lnk { font: inherit; color: #ffe66d; background: none; border: 0; padding: 6px 0; text-decoration: underline; cursor: pointer; }
+  #other, #qr, #safari { display: none; }
   #qrimg { display: inline-block; background: #fff; padding: 12px; border-radius: 12px; }
 </style>
 </head>
@@ -22,6 +24,9 @@
   <h1>Snow White in AR</h1>
   <div id="ios"><button class="btn" id="go" type="button">Tap to open the camera</button>
   <p>Allow the camera if asked, then move your phone slowly over a table. If you see her on a plain background, tap <b>AR</b> at the top.</p></div>
+  <div id="safari"><a class="btn" id="tosafari" href="#">Open in Safari</a>
+  <p>This browser can't start AR by itself. Tap the button, and if asked, choose <b>Open</b>.</p>
+  <p>Nothing happened? <button class="lnk" id="copy" type="button">Copy the link</button> and paste it into Safari, or <a class="lnk" href="snowwhite2-v1.usdz">open the 3D file</a>.</p></div>
   <p id="other"></p>
   <a class="ar" id="ar" rel="ar" href="snowwhite2-v1.usdz#allowsContentScaling=0"><img src="poster.jpg" alt="Snow White in a flowered frame. Tap to view in AR"></a>
   <div id="qr"><div id="qrimg"></div></div>
@@ -35,11 +40,19 @@
     // Try to open AR straight after the scan. If the phone blocks it, the button is there.
     addEventListener('load', () => setTimeout(() => a.click(), 400), { once: true });
   } else {
-    document.getElementById('other').textContent = apple
-      ? 'This browser cannot open AR. Open this page in Safari.'
-      : 'Open this page on an iPhone or iPad to see it in AR.';
+    const page = location.href.split(/[?#]/)[0];
     document.getElementById('ios').style.display = 'none';
-    document.getElementById('other').style.display = 'block';
+    if (apple) {
+      document.getElementById('safari').style.display = 'block';
+      document.getElementById('tosafari').href = 'x-safari-' + page;   // iPhone opens this address in Safari
+      document.getElementById('copy').addEventListener('click', async e => {
+        try { await navigator.clipboard.writeText(page); e.target.textContent = 'Link copied'; }
+        catch { prompt('Copy this link:', page); }
+      });
+    } else {
+      document.getElementById('other').textContent = 'Open this page on an iPhone or iPad to see it in AR.';
+      document.getElementById('other').style.display = 'block';
+    }
     a.removeAttribute('href');
     if (matchMedia('(pointer: fine)').matches && /^https:/.test(location.href)) {
       const q = qrcode(0, 'M'); q.addData(location.href.split('#')[0]); q.make();

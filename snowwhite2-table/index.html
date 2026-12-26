@@ -10,7 +10,7 @@
   main { max-width: 480px; margin: 0 auto; padding: 16px; text-align: center; }
   h1 { font-size: 28px; line-height: 1.1; margin: 8px 0 14px; }
   a.ar { display: inline-block; color: inherit; text-decoration: none; }
-  a.ar img { display: block; height: 62vh; max-width: 100%; object-fit: contain; border-radius: 12px; }
+  a.ar img { display: block; height: 44vh; max-width: 100%; object-fit: contain; border-radius: 12px; }
   .btn { display: inline-block; margin: 16px 0 4px; font: 600 19px system-ui, sans-serif; padding: 14px 28px; border: 0; border-radius: 999px; background: #ffe66d; color: #0d2416; min-height: 48px; box-sizing: border-box; cursor: pointer; }
   p { margin: 8px 0; }
   #other, #qr { display: none; }
@@ -19,18 +19,25 @@
 </head>
 <body>
 <main>
-  <h1>Snow White</h1>
+  <h1>Snow White in AR</h1>
+  <div id="ios"><button class="btn" id="go" type="button">Tap to open the camera</button>
+  <p>Allow the camera if asked, then move your phone slowly over a table. If you see her on a plain background, tap <b>AR</b> at the top.</p></div>
+  <p id="other"></p>
   <a class="ar" id="ar" rel="ar" href="snowwhite2-v1.usdz#allowsContentScaling=0"><img src="poster.jpg" alt="Snow White in a flowered frame. Tap to view in AR"></a>
-  <div id="ios"><button class="btn" id="go" type="button">View on your table</button>
-  <p>Tap the button, then move your phone slowly over a table. Walk around it once it appears.</p></div>
-  <p id="other">Open this page on an iPhone or iPad to see it in AR.</p>
   <div id="qr"><div id="qrimg"></div></div>
 </main>
 <script src="../lib/qrcode.js"></script>
 <script>
   const a = document.getElementById('ar');
   document.getElementById('go').addEventListener('click', () => a.click());
-  if (!(a.relList.supports && a.relList.supports('ar'))) {
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  if (a.relList.supports && a.relList.supports('ar')) {
+    // Try to open AR straight after the scan. If the phone blocks it, the button is there.
+    addEventListener('load', () => setTimeout(() => a.click(), 400), { once: true });
+  } else {
+    document.getElementById('other').textContent = apple
+      ? 'This browser cannot open AR. Open this page in Safari.'
+      : 'Open this page on an iPhone or iPad to see it in AR.';
     document.getElementById('ios').style.display = 'none';
     document.getElementById('other').style.display = 'block';
     a.removeAttribute('href');
